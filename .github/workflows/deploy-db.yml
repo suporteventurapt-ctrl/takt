@@ -60,7 +60,6 @@ jobs:
           for v in SUPABASE_ACCESS_TOKEN SUPABASE_DB_PASSWORD SUPABASE_PROJECT_ID; do
             if [ -z "${!v}" ]; then echo "::error title=Secret em falta::Falta o secret $v"; exit 1; fi
           done
-          [[ "$SUPABASE_ACCESS_TOKEN" == sbp_* ]] || { echo "::error title=SUPABASE_ACCESS_TOKEN::O token tem de começar por sbp_ (token pessoal em Account > Access Tokens), não a secret/publishable key."; exit 1; }
           [[ "$SUPABASE_PROJECT_ID" =~ ^[a-z0-9]{20}$ ]] || { echo "::error title=SUPABASE_PROJECT_ID::Deve ser só o ref de 20 caracteres (ex.: abcd...xyz), sem https:// nem .supabase.co (recebido ${#SUPABASE_PROJECT_ID} caracteres)."; exit 1; }
 
       - name: Link ao projeto
