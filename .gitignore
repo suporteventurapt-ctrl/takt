@@ -1,0 +1,17 @@
+# Dependências e build
+node_modules/
+dist/
+
+# Segredos — nunca enviar
+.env
+.env.*
+!.env.example
+
+# Supabase CLI (estado local, inclui o project ref)
+supabase/.temp/
+supabase/.branches/
+
+# Sistema / editor
+.DS_Store
+Thumbs.db
+*.log

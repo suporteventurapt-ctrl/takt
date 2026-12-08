@@ -1,0 +1,50 @@
+name: Deploy DB (Supabase)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "supabase/migrations/**"
+  workflow_dispatch: # permite correr à mão no separador Actions
+
+# Nunca correr dois deploys de BD ao mesmo tempo
+concurrency:
+  group: supabase-db-deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Link + db push
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      SUPABASE_PROJECT_ID: ${{ secrets.SUPABASE_PROJECT_ID }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Instalar Supabase CLI
+        uses: supabase/setup-cli@v1
+        with:
+          version: 3.5.0 # a mesma versão usada localmente (npx supabase --version)
+
+      - name: Validar secrets
+        run: |
+          for v in SUPABASE_ACCESS_TOKEN SUPABASE_DB_PASSWORD SUPABASE_PROJECT_ID; do
+            if [ -z "${!v}" ]; then echo "::error::Falta o secret $v"; exit 1; fi
+          done
+
+      - name: Link ao projeto
+        run: supabase link --project-ref "$SUPABASE_PROJECT_ID" --yes
+
+      - name: Migrações pendentes (pré-visualização)
+        run: supabase db push --remote --password "$SUPABASE_DB_PASSWORD" --dry-run --yes
+
+      - name: Aplicar migrações
+        run: supabase db push --remote --password "$SUPABASE_DB_PASSWORD" --yes
