@@ -52,3 +52,10 @@ As migrações seguem o formato da Supabase CLI (`<timestamp>_<nome>.sql`) e cor
 Novas migrações: `npx supabase migration new <nome>`.
 
 `.github/workflows/deploy-db.yml` faz `link` + `db push --remote` em cada push para `main` que altere `supabase/migrations/**` (ou à mão em Actions → *Deploy DB* → *Run workflow*). Secrets necessários: `SUPABASE_ACCESS_TOKEN`, `SUPABASE_PROJECT_ID`, `SUPABASE_DB_PASSWORD`.
+
+## Deploy (Vercel · https://taktplay.com)
+
+- Raiz do projeto = raiz do repositório; framework Vite, build `npm run build`, output `dist` (definido em `vercel.json`).
+- `vercel.json`: rewrite SPA para `/index.html` (ficheiros reais têm prioridade), `/assets/*` imutável, `index.html`/`sw.js` sem cache.
+- Variáveis de ambiente (Production + Preview): `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` (chave **publishable**, nunca a secret).
+- Supabase → Authentication → URL Configuration: Site URL `https://taktplay.com`; Redirect URLs `https://taktplay.com/**` (+ `http://localhost:5173/**` para dev).
