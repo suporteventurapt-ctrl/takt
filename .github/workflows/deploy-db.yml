@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - "supabase/migrations/**"
+      - ".github/workflows/deploy-db.yml"
   workflow_dispatch: # permite correr à mão no separador Actions
 
 # Nunca correr dois deploys de BD ao mesmo tempo
@@ -24,27 +25,49 @@ jobs:
       SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
       SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
       SUPABASE_PROJECT_ID: ${{ secrets.SUPABASE_PROJECT_ID }}
+    defaults:
+      run:
+        shell: bash
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Instalar Supabase CLI
         uses: supabase/setup-cli@v1
         with:
           version: 3.5.0 # a mesma versão usada localmente (npx supabase --version)
 
+      - name: Preparar helper de erros
+        # Corre um comando e, se falhar, publica as últimas linhas como anotação ::error::
+        # (visível no resumo da execução; os secrets continuam mascarados pelo GitHub).
+        run: |
+          cat > "$RUNNER_TEMP/run.sh" <<'SH'
+          #!/usr/bin/env bash
+          title="$1"; shift
+          out="$("$@" 2>&1)"; code=$?
+          printf '%s\n' "$out"
+          if [ $code -ne 0 ]; then
+            msg="$(printf '%s' "$out" | tail -n 8 | sed -e 's/%/%25/g' -e 's/\r/%0D/g' | awk 'BEGIN{ORS="%0A"}1')"
+            echo "::error title=${title}::${msg}"
+          fi
+          exit $code
+          SH
+          chmod +x "$RUNNER_TEMP/run.sh"
+
       - name: Validar secrets
         run: |
           for v in SUPABASE_ACCESS_TOKEN SUPABASE_DB_PASSWORD SUPABASE_PROJECT_ID; do
-            if [ -z "${!v}" ]; then echo "::error::Falta o secret $v"; exit 1; fi
+            if [ -z "${!v}" ]; then echo "::error title=Secret em falta::Falta o secret $v"; exit 1; fi
           done
+          [[ "$SUPABASE_ACCESS_TOKEN" == sbp_* ]] || { echo "::error title=SUPABASE_ACCESS_TOKEN::O token tem de começar por sbp_ (token pessoal em Account > Access Tokens), não a secret/publishable key."; exit 1; }
+          [[ "$SUPABASE_PROJECT_ID" =~ ^[a-z0-9]{20}$ ]] || { echo "::error title=SUPABASE_PROJECT_ID::Deve ser só o ref de 20 caracteres (ex.: abcd...xyz), sem https:// nem .supabase.co (recebido ${#SUPABASE_PROJECT_ID} caracteres)."; exit 1; }
 
       - name: Link ao projeto
-        run: supabase link --project-ref "$SUPABASE_PROJECT_ID" --yes
+        run: '"$RUNNER_TEMP/run.sh" "supabase link" supabase link --project-ref "$SUPABASE_PROJECT_ID" --yes'
 
       - name: Migrações pendentes (pré-visualização)
-        run: supabase db push --remote --password "$SUPABASE_DB_PASSWORD" --dry-run --yes
+        run: '"$RUNNER_TEMP/run.sh" "db push --dry-run" supabase db push --remote --password "$SUPABASE_DB_PASSWORD" --dry-run --yes'
 
       - name: Aplicar migrações
-        run: supabase db push --remote --password "$SUPABASE_DB_PASSWORD" --yes
+        run: '"$RUNNER_TEMP/run.sh" "db push" supabase db push --remote --password "$SUPABASE_DB_PASSWORD" --yes'
